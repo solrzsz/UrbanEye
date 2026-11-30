@@ -427,6 +427,7 @@ function initAccessibilityPanel() {
   const widget = document.createElement('div');
   widget.id = 'accessibilityWidget';
   widget.className = 'accessibility-widget';
+  if (document.getElementById('nav')) widget.classList.add('accessibility-widget-with-nav');
 
   widget.innerHTML = `
     <button type="button" id="accessibilityToggle" class="accessibility-toggle" aria-label="Abrir menu de acessibilidade" aria-controls="accessibilityPanel" aria-expanded="false">

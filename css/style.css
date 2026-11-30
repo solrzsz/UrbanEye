@@ -3485,6 +3485,11 @@ body:has(.admin-dashboard) :focus-visible {
 
 /* Acessibilidade */
 .accessibility-widget { position: fixed; right: 18px; bottom: 18px; z-index: 2000; }
+@media (max-width: 767px) {
+  .accessibility-widget.accessibility-widget-with-nav {
+    bottom: calc(82px + env(safe-area-inset-bottom));
+  }
+}
 .accessibility-toggle,
 .accessibility-header-button {
   border: 1px solid rgba(255,255,255,.28);
