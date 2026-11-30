@@ -3569,6 +3569,7 @@ body:has(.admin-dashboard) :focus-visible {
 .ua-grayscale .accessibility-widget { filter: none; }
 .ua-high-contrast { --bg:#000; --card:#101010; --text:#fff; --muted:#fff; --border:#fff; --input-bg:#000; --primary:#7db3ff; --primary2:#4c9aff; }
 .ua-high-contrast .accessibility-panel { background:#101010; color:#fff; border:2px solid #fff; }
+.ua-high-contrast .admin-nav button b { background:#fff; color:#000; border:1px solid #fff; }
 .ua-page-structure h1, .ua-page-structure h2, .ua-page-structure h3 { outline: 3px solid #1769e0; outline-offset: 4px; }
 .ua-page-structure main, .ua-page-structure section, .ua-page-structure nav, .ua-page-structure article { outline: 1px dashed rgba(23,105,224,.75); }
 .ua-focus-visible :not(.accessibility-widget) :focus,

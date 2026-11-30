@@ -6,6 +6,7 @@
   let userMarker = null;
 
   async function initMapPage() {
+    if (window.populateMunicipalityFilter) window.populateMunicipalityFilter();
   
     // Limites aproximados do estado do Rio de Janeiro
     const rioBounds = L.latLngBounds(
@@ -35,13 +36,13 @@
       attribution: '© OpenStreetMap'
     }).addTo(map);
   
-    applyFilterStateToInputs(getFilterState());
-  
     const problems = await UrbanAPI.getProblems();
+    const filterState = getFilterState();
+    applyFilterStateToInputs(filterState);
   
     document.getElementById('loadingMap').style.display = 'none';
   
-    renderMapData(filterProblems(problems, getFilterState()));
+    renderMapData(filterProblems(problems, filterState));
   }
 
   function renderMapData(problems) {

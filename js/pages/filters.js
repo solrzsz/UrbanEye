@@ -1,1 +1,4 @@
-onAppReady(() => applyFilterStateToInputs(getFilterState()));
+onAppReady(async () => {
+  await populateMunicipalityFilter();
+  applyFilterStateToInputs(getFilterState());
+});

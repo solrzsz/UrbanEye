@@ -68,12 +68,12 @@
             <option>Em análise</option>
             <option>Resolvido</option>
           </select></div>
-        <div class="field"><label>Bairro</label><select id="filterBairro">
+        <div class="field"><label>Município</label><select id="filterMunicipality">
+            <option>Todos os municípios</option>
+          </select><div id="filterMunicipalityStatus" class="small muted" role="status" aria-live="polite"></div></div>
+        <div class="field"><label>Bairro</label><select id="filterBairro" disabled>
             <option>Todos os bairros</option>
-            <option>Centro</option>
-            <option>Jardim 25 de Agosto</option>
-            <option>Centenário</option>
-          </select></div><button class="btn" style="margin-top:15px"
+          </select><div id="filterNeighborhoodStatus" class="small muted" role="status" aria-live="polite">Selecione um município para carregar os bairros do OpenStreetMap.</div></div><button class="btn" style="margin-top:15px"
           onclick="applyFilters(); show('map')">APLICAR FILTROS</button>
       </div>
 

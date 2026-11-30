@@ -273,6 +273,7 @@ function getFilterState() {
   return {
     category: typeof settings.category === 'string' && settings.category ? settings.category : 'Todas',
     status: typeof settings.status === 'string' && settings.status ? settings.status : 'Todos',
+    municipality: typeof settings.municipality === 'string' && settings.municipality ? settings.municipality : 'Todos os municípios',
     bairro: typeof settings.bairro === 'string' && settings.bairro ? settings.bairro : 'Todos os bairros'
   };
 }
@@ -296,10 +297,12 @@ function normalizeCategoryFilter(value) {
 function applyFilterStateToInputs(state) {
   const categoryEl = document.getElementById('mapCategoryFilter') || document.getElementById('filterCategory');
   const statusEl = document.getElementById('mapStatusFilter') || document.getElementById('filterStatus');
+  const municipalityEl = document.getElementById('mapMunicipalityFilter') || document.getElementById('filterMunicipality');
   const bairroEl = document.getElementById('mapBairroFilter') || document.getElementById('filterBairro');
 
   if (categoryEl) categoryEl.value = state.category === 'Todas' ? 'Todas' : state.category;
   if (statusEl) statusEl.value = state.status;
+  if (municipalityEl) municipalityEl.value = state.municipality || 'Todos os municípios';
   if (bairroEl) bairroEl.value = state.bairro;
 
   document.querySelectorAll('.chip').forEach(chip => {
@@ -310,6 +313,15 @@ function applyFilterStateToInputs(state) {
 }
 
 function filterProblems(problems, state = getFilterState()) {
+  const normalizeMunicipality = (value) => String(value || '')
+    .split(',')[0]
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLocaleLowerCase('pt-BR');
+  const selectedMunicipalityName = state.municipality || 'Todos os municípios';
+  const selectedMunicipality = normalizeMunicipality(selectedMunicipalityName);
+
   return problems.filter(problem => {
     const categoryMatch = state.category === 'Todas' || (
       (state.category === 'Buracos' && problem.cat && problem.cat.toLowerCase().includes('buraco')) ||
@@ -319,9 +331,11 @@ function filterProblems(problems, state = getFilterState()) {
     );
 
     const statusMatch = state.status === 'Todos' || problem.status === state.status;
+    const municipalityMatch = selectedMunicipalityName === 'Todos os municípios' ||
+      normalizeMunicipality(problem.municipality) === selectedMunicipality;
     const bairroMatch = state.bairro === 'Todos os bairros' || problem.bairro === state.bairro;
 
-    return categoryMatch && statusMatch && bairroMatch;
+    return categoryMatch && statusMatch && municipalityMatch && bairroMatch;
   });
 }
 
