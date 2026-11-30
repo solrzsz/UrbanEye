@@ -396,9 +396,36 @@ function accessibilityIcon(name) {
   return icons[name] || '';
 }
 
+function applyTextSizePreference(enabled) {
+  const elements = Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6,p,b,strong,small,span,a,label,button,input,select,textarea,li,td,th'));
+  if (!enabled) {
+    elements.forEach((element) => {
+      if (element.closest('#accessibilityWidget')) return;
+      if (element.dataset.uaOriginalFontSize) {
+        element.style.fontSize = element.dataset.uaOriginalFontSize;
+        delete element.dataset.uaOriginalFontSize;
+      }
+    });
+    return;
+  }
+
+  elements.forEach((element) => {
+    if (element.closest('#accessibilityWidget')) return;
+    if (!element.dataset.uaOriginalFontSize) {
+      element.dataset.uaOriginalFontSize = window.getComputedStyle(element).fontSize;
+    }
+  });
+  elements.forEach((element) => {
+    if (element.closest('#accessibilityWidget')) return;
+    const size = Number.parseFloat(element.dataset.uaOriginalFontSize);
+    if (Number.isFinite(size)) element.style.fontSize = `${size * 1.18}px`;
+  });
+}
+
 function applyAccessibilitySettings(settings) {
   const root = document.documentElement;
   root.classList.toggle('ua-text-large', !!settings.textLarge);
+  applyTextSizePreference(!!settings.textLarge);
   root.classList.toggle('ua-readable-font', !!settings.readableFont);
   root.classList.toggle('ua-grayscale', !!settings.grayscale);
   root.classList.toggle('ua-high-contrast', !!settings.highContrast);
@@ -406,6 +433,8 @@ function applyAccessibilitySettings(settings) {
   root.classList.toggle('ua-reading-mask', !!settings.readingMask);
   root.classList.toggle('ua-focus-visible', !!settings.focusVisible);
   root.classList.toggle('ua-highlight-links', !!settings.highlightLinks);
+
+  configureReadingMask(!!settings.readingMask);
 
   const existingGuide = document.querySelector('.ua-reading-guide');
   if (settings.readingMask && !existingGuide) {
@@ -416,6 +445,35 @@ function applyAccessibilitySettings(settings) {
   } else if (!settings.readingMask && existingGuide) {
     existingGuide.remove();
   }
+}
+
+let readingMaskMouseHandler = null;
+
+function configureReadingMask(enabled) {
+  if (readingMaskMouseHandler) {
+    document.removeEventListener('pointermove', readingMaskMouseHandler);
+    readingMaskMouseHandler = null;
+  }
+
+  if (!enabled) {
+    document.querySelector('.ua-reading-guide')?.remove();
+    return;
+  }
+
+  let guide = document.querySelector('.ua-reading-guide');
+  if (!guide) {
+    guide = document.createElement('div');
+    guide.className = 'ua-reading-guide';
+    guide.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(guide);
+  }
+
+  readingMaskMouseHandler = (event) => {
+    const height = guide.offsetHeight || 64;
+    const top = Math.max(0, Math.min(window.innerHeight - height, event.clientY - height / 2));
+    guide.style.top = `${top}px`;
+  };
+  document.addEventListener('pointermove', readingMaskMouseHandler, { passive: true });
 }
 
 function initAccessibilityPanel() {
@@ -450,7 +508,7 @@ function initAccessibilityPanel() {
         <button type="button" class="accessibility-option" data-a11y="readingMask"><span>${accessibilityIcon('reading')}</span><b>Máscara de leitura</b></button>
         <button type="button" class="accessibility-option" data-a11y="focusVisible"><span>${accessibilityIcon('focus')}</span><b>Contorno de foco</b></button>
         <button type="button" class="accessibility-option" data-a11y="highlightLinks"><span>${accessibilityIcon('links')}</span><b>Destacar links</b></button>
-        <button type="button" id="accessibilityRead" class="accessibility-option accessibility-speech-option" aria-pressed="false"><span>${accessibilityIcon('audio')}</span><b>Ouvir página</b></button>
+        <button type="button" id="accessibilityRead" class="accessibility-option accessibility-speech-option" aria-pressed="false"><span>${accessibilityIcon('audio')}</span><b>Leitura ao passar</b></button>
         <button type="button" id="accessibilityStopSpeech" class="accessibility-option accessibility-speech-stop" disabled><span>${accessibilityIcon('close')}</span><b>Parar áudio</b></button>
       </div>
       <footer class="accessibility-panel-footer">
@@ -470,7 +528,7 @@ function initAccessibilityPanel() {
     toggle.setAttribute('aria-expanded', String(open));
     toggle.setAttribute('aria-label', open ? 'Fechar menu de acessibilidade' : 'Abrir menu de acessibilidade');
     if (open) {
-      optionSpeechEnabled = true;
+      optionSpeechEnabled = isSpeechSessionActive();
       window.setTimeout(() => accessibilityOptions[0]?.focus(), 50);
     }
   }
@@ -497,7 +555,7 @@ function initAccessibilityPanel() {
 
   const accessibilityOptions = Array.from(widget.querySelectorAll('.accessibility-option'));
   let optionSpeechTimer = null;
-  let optionSpeechEnabled = true;
+  let optionSpeechEnabled = false;
 
   function cancelOptionSpeech() {
     clearTimeout(optionSpeechTimer);
@@ -578,7 +636,7 @@ function initAccessibilityPanel() {
 
   function resetAccessibility() {
     stopSpeech();
-    optionSpeechEnabled = true;
+    optionSpeechEnabled = false;
     settings = {};
     saveAccessibilitySettings(settings);
     applyAccessibilitySettings(settings);
@@ -594,119 +652,147 @@ function initAccessibilityPanel() {
   // Speech synthesis controls
   const readButton = widget.querySelector('#accessibilityRead');
   const stopButton = widget.querySelector('#accessibilityStopSpeech');
+  let hoverSpeechTimer = null;
+  let lastSpokenElement = null;
 
-  function getSpeechText() {
-    const title = (document.querySelector('h1')?.textContent
-      || document.querySelector('.top b')?.textContent
-      || document.querySelector('.admin-auth-heading h2')?.textContent
-      || document.querySelector('title')?.textContent
-      || 'UrbanEye').replace(/\s+/g, ' ').trim();
+  function getClickableDescription(element) {
+    if (!element) return '';
 
-    const main = document.querySelector('main') || document.querySelector('.app') || document.querySelector('.admin-dashboard') || document.querySelector('.screen') || document.body;
-    const seen = new Set();
+    const tag = element.tagName.toLowerCase();
+    const label = (element.getAttribute('aria-label')
+      || element.getAttribute('title')
+      || element.getAttribute('placeholder')
+      || element.textContent
+      || '').replace(/\s+/g, ' ').trim();
 
-    const actions = Array.from(main.querySelectorAll('button,a,[role="button"]'))
-      .filter((element) => {
-        if (element.closest('#accessibilityWidget,[hidden]')) return false;
-        const style = window.getComputedStyle(element);
-        if (style.display === 'none' || style.visibility === 'hidden') return false;
-
-        const label = (element.getAttribute('aria-label') || element.textContent || '')
-          .replace(/\s+/g, ' ')
-          .trim()
-          .toLowerCase();
-
-        if (!label || seen.has(label)) return false;
-        if (/^(início|mapa|parcerias|comunidade|perfil|área institucional|voltar|fechar|redefinir|tentar novamente)$/.test(label)) return false;
-
-        seen.add(label);
-        const rect = element.getBoundingClientRect();
-        return rect.width > 0 && rect.height > 0;
-      })
-      .sort((a, b) => {
-        const priority = (element) => {
-          const className = element.className || '';
-          if (/primary|submit|btn$|admin-login-button|btn-report/.test(className)) return 0;
-          if (/secondary|plus/.test(className)) return 1;
-          return 2;
-        };
-        return priority(a) - priority(b);
-      })
-      .slice(0, 5)
-      .map((element) => {
-        const label = (element.getAttribute('aria-label') || element.textContent || '')
-          .replace(/\s+/g, ' ')
-          .trim();
-        const top = element.getBoundingClientRect().top;
-        const position = top < 180 ? 'no topo' : top > window.innerHeight * 0.65 ? 'mais abaixo' : 'no centro';
-        return `${label}, ${position}`;
-      });
-
-    if (!actions.length) return `Página ${title}. Nenhum botão principal disponível.`;
-    return `Página ${title}. ${actions.join('. ')}.`;
-  }
-
-  function stopSpeech(preserveSession = false) {
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-    if (!preserveSession) setSpeechSessionActive(false);
-    if (readButton) {
-      readButton.classList.remove('is-active');
-      readButton.setAttribute('aria-pressed', 'false');
-      readButton.querySelector('b').textContent = 'Ouvir página';
+    if (!label) {
+      if (tag === 'input') return 'Campo de formulário';
+      return '';
     }
-    if (stopButton) stopButton.disabled = true;
+
+    if (tag === 'a' || element.getAttribute('role') === 'link') return `Link: ${label}`;
+    if (tag === 'button' || element.getAttribute('role') === 'button') return `Botão: ${label}`;
+    if (tag === 'input') {
+      const type = (element.getAttribute('type') || 'text').toLowerCase();
+      if (type === 'checkbox') return `${element.checked ? 'Caixa marcada' : 'Caixa desmarcada'}: ${label}`;
+      if (type === 'radio') return `${element.checked ? 'Opção selecionada' : 'Opção'}: ${label}`;
+      return `Campo: ${label}`;
+    }
+    if (tag === 'select') {
+      const fieldLabel = element.labels?.[0]?.textContent
+        || element.closest('.field')?.querySelector('label')?.textContent
+        || element.getAttribute('aria-label')
+        || 'Filtro';
+      const selected = element.options?.[element.selectedIndex]?.textContent
+        || element.value
+        || 'não definido';
+      return `${fieldLabel.replace(/\s+/g, ' ').trim()}: ${selected.replace(/\s+/g, ' ').trim()}`;
+    }
+    if (tag === 'textarea') return `Campo de texto: ${label}`;
+    if (tag === 'label') return `Rótulo: ${label}`;
+    if (tag === 'summary') return `Seção expansível: ${label}`;
+    return `Elemento clicável: ${label}`;
   }
 
-  function readPageAloud(autoNarrate = false) {
-    if (!('speechSynthesis' in window)) {
-      if (!autoNarrate) toast('Seu navegador não oferece leitura em voz alta.');
-      setSpeechSessionActive(false);
+  function speakNow(element) {
+    if (!isSpeechSessionActive() || !element || element.closest('#accessibilityWidget')) return;
+    if (!('speechSynthesis' in window)) return;
+
+    const description = getClickableDescription(element);
+    if (!description) return;
+
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(description);
+    utterance.lang = 'pt-BR';
+    utterance.rate = 1;
+    utterance.pitch = 1;
+
+    const voices = window.speechSynthesis.getVoices();
+    const voice = voices.find((item) => /^pt[-_]BR/i.test(item.lang))
+      || voices.find((item) => /^pt/i.test(item.lang));
+    if (voice) utterance.voice = voice;
+    window.speechSynthesis.speak(utterance);
+  }
+
+  function stopSpeech() {
+    clearTimeout(hoverSpeechTimer);
+    clearTimeout(optionSpeechTimer);
+    optionSpeechEnabled = false;
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setSpeechSessionActive(false);
+    lastSpokenElement = null;
+    readButton.classList.remove('is-active');
+    readButton.setAttribute('aria-pressed', 'false');
+    readButton.querySelector('b').textContent = 'Leitura ao passar';
+    stopButton.disabled = true;
+  }
+
+  readButton.addEventListener('click', () => {
+    if (isSpeechSessionActive()) {
+      stopSpeech();
+      toast('Leitura ao passar o mouse desativada.');
       return;
     }
 
-    const text = getSpeechText();
-    if (!text) {
-      if (!autoNarrate) toast('Não há texto disponível para leitura.');
-      setSpeechSessionActive(false);
+    if (!('speechSynthesis' in window)) {
+      toast('Seu navegador não oferece leitura em voz alta.');
       return;
     }
 
     setSpeechSessionActive(true);
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'pt-BR';
-    utterance.rate = 0.95;
-    utterance.pitch = 1;
-
-    const voices = window.speechSynthesis.getVoices();
-    const portugueseVoice = voices.find((voice) => /^pt[-_]BR/i.test(voice.lang))
-      || voices.find((voice) => /^pt/i.test(voice.lang));
-    if (portugueseVoice) utterance.voice = portugueseVoice;
-
-    utterance.onend = () => {
-      if (readButton) {
-        readButton.classList.remove('is-active');
-        readButton.setAttribute('aria-pressed', 'false');
-        readButton.querySelector('b').textContent = 'Ouvir página';
-      }
-      if (stopButton) stopButton.disabled = true;
-    };
-
+    optionSpeechEnabled = true;
     readButton.classList.add('is-active');
     readButton.setAttribute('aria-pressed', 'true');
-    readButton.querySelector('b').textContent = 'Lendo…';
+    readButton.querySelector('b').textContent = 'Leitura ativa';
     stopButton.disabled = false;
-    window.speechSynthesis.speak(utterance);
-  }
-
-  readButton.addEventListener('click', () => {
-    if (isSpeechSessionActive()) stopSpeech(false);
-    else readPageAloud(false);
+    toast('Passe o mouse sobre um botão ou elemento clicável.');
   });
-  stopButton.addEventListener('click', () => stopSpeech(false));
+
+  stopButton.addEventListener('click', stopSpeech);
+
+  const clickableSelector = 'a,button,input,select,textarea,label,summary,[role="button"],[role="link"],[role="checkbox"],[role="radio"],[role="switch"],[onclick],[tabindex]:not([tabindex="-1"]),.btn,.iconbtn,.chip,.partner-card,.listitem';
+
+  document.addEventListener('pointerover', (event) => {
+    const element = event.target.closest?.(clickableSelector);
+    if (!element || element.closest('#accessibilityWidget')) return;
+    if (!isSpeechSessionActive()) return;
+    if (element === lastSpokenElement) return;
+
+    clearTimeout(hoverSpeechTimer);
+    lastSpokenElement = element;
+    hoverSpeechTimer = window.setTimeout(() => speakNow(element), 220);
+  });
+
+  document.addEventListener('pointerout', (event) => {
+    const element = event.target.closest?.(clickableSelector);
+    if (element && !element.contains(event.relatedTarget)) {
+      clearTimeout(hoverSpeechTimer);
+      lastSpokenElement = null;
+    }
+  });
+
+  document.addEventListener('focusin', (event) => {
+    const element = event.target.closest?.(clickableSelector);
+    if (!element || element.closest('#accessibilityWidget')) return;
+    if (!isSpeechSessionActive()) return;
+    clearTimeout(hoverSpeechTimer);
+    lastSpokenElement = element;
+    hoverSpeechTimer = window.setTimeout(() => speakNow(element), 220);
+  });
+
+  widget.querySelectorAll('[data-a11y]').forEach((button) => {
+    button.addEventListener('click', () => {
+      window.setTimeout(() => applyAccessibilitySettings(settings), 0);
+    });
+  });
 
   if (isSpeechSessionActive()) {
-    window.setTimeout(() => readPageAloud(true), 700);
+    readButton.classList.add('is-active');
+    readButton.setAttribute('aria-pressed', 'true');
+    readButton.querySelector('b').textContent = 'Leitura ativa';
+    stopButton.disabled = false;
   }
 }
 

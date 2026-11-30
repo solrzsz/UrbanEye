@@ -3554,42 +3554,12 @@ body:has(.admin-dashboard) :focus-visible {
 .accessibility-panel-footer { height: 62px; display: grid; place-items: center; border-top: 1px solid var(--border); }
 .accessibility-panel-footer button { height: 38px; width: calc(100% - 28px); border-radius: 10px; background: var(--bg); color: var(--text); }
 
+.ua-text-large body { font-size: 112% !important; }
 .ua-text-large body > .app,
 .ua-text-large body > .admin-shell,
-.ua-text-large body > main { font-size: 112%; }
-.ua-text-large body > .app *:not(.accessibility-widget):not(.accessibility-widget *),
-.ua-text-large body > .admin-shell *:not(.accessibility-widget):not(.accessibility-widget *),
-.ua-text-large body > main *:not(.accessibility-widget):not(.accessibility-widget *) { line-height: 1.12; }
-.ua-readable-font body > .app,
-.ua-readable-font body > .admin-shell,
-.ua-readable-font body > main,
-.ua-readable-font body > .app *:not(.accessibility-widget):not(.accessibility-widget *),
-.ua-readable-font body > .admin-shell *:not(.accessibility-widget):not(.accessibility-widget *),
-.ua-readable-font body > main *:not(.accessibility-widget):not(.accessibility-widget *) { font-family: Arial, Verdana, sans-serif !important; }
-.ua-grayscale .app,
-.ua-grayscale .desktop-header,
-.ua-grayscale main,
-.ua-grayscale .admin-dashboard,
-.ua-grayscale .admin-sidebar { filter: grayscale(1); }
-.ua-grayscale .accessibility-widget { filter: none; }
-.ua-high-contrast { --bg:#000; --card:#101010; --text:#fff; --muted:#fff; --border:#fff; --input-bg:#000; --primary:#7db3ff; --primary2:#4c9aff; }
-.ua-high-contrast .accessibility-panel { background:#101010; color:#fff; border:2px solid #fff; }
-.ua-high-contrast .admin-nav button b { background:#fff; color:#000; border:1px solid #fff; }
-.ua-page-structure h1, .ua-page-structure h2, .ua-page-structure h3 { outline: 3px solid #1769e0; outline-offset: 4px; }
-.ua-page-structure main, .ua-page-structure section, .ua-page-structure nav, .ua-page-structure article { outline: 1px dashed rgba(23,105,224,.75); }
-.ua-focus-visible :not(.accessibility-widget) :focus,
-.ua-focus-visible body > :focus { outline: 4px solid #ffb300 !important; outline-offset: 3px !important; }
-.ua-highlight-links a, .ua-highlight-links [role="link"] { text-decoration: underline !important; text-decoration-thickness: 3px !important; background: #fff3a0 !important; color: #111 !important; }
-.ua-reading-guide {
-  position: fixed;
-  left: 0;
-  right: 0;
-  height: 64px;
-  top: 45vh;
-  z-index: 1900;
-  pointer-events: none;
-  border-top: 2px solid rgba(23,105,224,.95);
-  border-bottom: 2px solid rgba(23,105,224,.95);
-  background: rgba(23,105,224,.10);
-  box-shadow: 0 0 0 100vmax rgba(0,0,0,.18);
-}
+.ua-text-large body > main { font-size: inherit !important; }
+
+.ua-text-large body > .app,
+.ua-text-large body > .admin-shell,
+.ua-text-large body > main { font-size: inherit !important; }
+.ua-text-large body { font-size: 112% !important; }
