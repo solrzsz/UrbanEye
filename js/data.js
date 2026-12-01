@@ -396,11 +396,30 @@ window.UrbanAPI = {
     },
 
     async deleteProblemAsAdmin(reportId) {
-        if (!useSupabaseData()) {
-            const reports = readGuestReports();
-            const remaining = reports.filter(report => String(report.id) !== String(reportId));
-            if (remaining.length === reports.length) return false;
-            return writeGuestReports(remaining);
+        const reports = readGuestReports();
+        const remaining = reports.filter(report => String(report.id) !== String(reportId));
+        if (remaining.length !== reports.length) {
+            writeGuestReports(remaining);
+            invalidateCurrentUserCache();
+            return true;
+        }
+
+        if (!useSupabaseData()) return false;
+
+        const { data: sessionData, error: sessionError } = await window.supabaseClient.auth.getSession();
+        const user = sessionData?.session?.user;
+        if (sessionError || !user) {
+            throw new Error('Sua sessão expirou. Entre novamente antes de excluir o relato.');
+        }
+
+        const { data: profile, error: profileError } = await window.supabaseClient
+            .from('profiles')
+            .select('role')
+            .eq('id', user.id)
+            .maybeSingle();
+        if (profileError) throw profileError;
+        if (!window.isInstitutionalProfile || !window.isInstitutionalProfile(profile)) {
+            throw new Error('Sua conta não está configurada como institucional.');
         }
 
         const { data, error } = await window.supabaseClient
@@ -409,7 +428,13 @@ window.UrbanAPI = {
             .eq('id', reportId)
             .select('id');
 
-        if (error) throw error;
+        if (error) {
+            if (error.code === '42501' || error.status === 403) {
+                throw new Error('O Supabase bloqueou a exclusão pelas políticas RLS. Execute as políticas institucionais e confirme o role da conta.');
+            }
+            throw error;
+        }
+
         const deleted = !!data?.length;
         if (deleted) invalidateCurrentUserCache();
         return deleted;
@@ -694,9 +719,6 @@ window.UrbanAPI = {
         }
 
         const { data: userData, error: userError } = await window.supabaseClient.auth.getUser();
-        if (userError || !userData?.user) {
-            throw new Error('Você precisa estar autenticado no Supabase para salvar a denúncia.');
-        }
 
         const photoUrl = await uploadProblemPhotoIfNeeded(problem.photo);
         const { data, error } = await window.supabaseClient
@@ -810,7 +832,7 @@ window.UrbanAPI = {
 
         const { data: profile, error: profileError } = await window.supabaseClient
             .from('profiles')
-            .select('role, account_type, organization_role')
+            .select('role')
             .eq('id', user.id)
             .maybeSingle();
         if (profileError) throw profileError;

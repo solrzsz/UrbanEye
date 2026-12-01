@@ -72,7 +72,7 @@
       try {
         const { data: profile, error } = await window.supabaseClient
           .from('profiles')
-          .select('role, account_type, organization_role')
+          .select('role')
           .eq('id', currentUser.id)
           .maybeSingle();
         isInstitutional = !error && isInstitutionalProfile(profile);

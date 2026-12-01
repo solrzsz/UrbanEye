@@ -59,6 +59,13 @@
 
   function removeAdminReportMetadata(reportId) {
     try {
+      const reported = JSON.parse(localStorage.getItem('urbaneye_problem_reports') || '{}');
+      delete reported[String(reportId)];
+      localStorage.setItem('urbaneye_problem_reports', JSON.stringify(reported));
+    } catch (error) {
+      console.warn('Não foi possível remover a denúncia local:', error);
+    }
+    try {
       const assignments = JSON.parse(localStorage.getItem('urbaneye_admin_assignments') || '{}');
       delete assignments[String(reportId)];
       localStorage.setItem('urbaneye_admin_assignments', JSON.stringify(assignments));
@@ -119,7 +126,7 @@
     try {
       const deleted = await UrbanAPI.deleteProblemAsAdmin(reportId);
       if (!deleted) {
-        toast('O relato não foi encontrado ou não pode ser apagado.');
+        toast('O relato não foi encontrado no banco ou sua conta não tem permissão para excluí-lo.');
         return;
       }
       removeAdminReportMetadata(reportId);
@@ -293,8 +300,13 @@
         </select>
         <textarea id="adminDialogNote" maxlength="500" placeholder="Observação (opcional, até 500 caracteres)"></textarea>
         <button class="btn" id="adminDialogSave" type="button">Salvar atendimento</button>
+        <button class="btn admin-delete-report" id="adminDialogDelete" type="button">Excluir relato</button>
       </div>
     `;
+    document.getElementById('adminDialogDelete')?.addEventListener('click', () => {
+      closeAdminReportDialog();
+      clearAdminReport(report.id);
+    });
     document.getElementById('adminDialogSave')?.addEventListener('click', async (event) => {
       const button = event.currentTarget;
       button.disabled = true;
@@ -393,6 +405,12 @@
       button.addEventListener('click', () => showAdminView(button.dataset.adminView));
     });
     showAdminView('dashboard');
+
+    const openReportId = localStorage.getItem('urbaneye_admin_open_report');
+    if (openReportId) {
+      localStorage.removeItem('urbaneye_admin_open_report');
+      window.setTimeout(() => openAdminReportDialog(openReportId), 100);
+    }
   }
 
   async function loadAdminReports() {
