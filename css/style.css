@@ -1321,6 +1321,17 @@ p {
   background: var(--danger)
 }
 
+.btn.danger-outline {
+  background: transparent;
+  color: var(--danger);
+  border: 1px solid var(--danger);
+}
+
+.btn.danger-outline:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
 .field {
   margin: 12px 0
 }
@@ -3559,7 +3570,120 @@ body:has(.admin-dashboard) :focus-visible {
 .ua-text-large body > .admin-shell,
 .ua-text-large body > main { font-size: inherit !important; }
 
-.ua-text-large body > .app,
-.ua-text-large body > .admin-shell,
-.ua-text-large body > main { font-size: inherit !important; }
-.ua-text-large body { font-size: 112% !important; }
+.ua-readable-font,
+.ua-readable-font body,
+.ua-readable-font button,
+.ua-readable-font input,
+.ua-readable-font textarea,
+.ua-readable-font select {
+  font-family: Arial, Verdana, sans-serif !important;
+  letter-spacing: 0.02em;
+  word-spacing: 0.06em;
+  line-height: 1.55;
+}
+
+.ua-grayscale body,
+.ua-grayscale .desktop-header,
+.ua-grayscale .admin-sidebar,
+.ua-grayscale .admin-dashboard,
+.ua-grayscale .leaflet-container,
+.ua-grayscale img,
+.ua-grayscale svg {
+  filter: grayscale(100%) !important;
+}
+
+.ua-high-contrast {
+  --bg: #000;
+  --card: #111;
+  --text: #fff;
+  --muted: #fff;
+  --border: #fff;
+  --input-bg: #000;
+  --primary: #ffd400;
+  --primary2: #fff200;
+}
+.ua-high-contrast body,
+.ua-high-contrast .card,
+.ua-high-contrast .accessibility-panel,
+.ua-high-contrast input,
+.ua-high-contrast textarea,
+.ua-high-contrast select {
+  background: #000 !important;
+  color: #fff !important;
+  border-color: #fff !important;
+}
+.ua-high-contrast a,
+.ua-high-contrast button,
+.ua-high-contrast .btn,
+.ua-high-contrast .desktop-links button {
+  color: #fff !important;
+  border: 2px solid #fff !important;
+}
+.ua-high-contrast .btn,
+.ua-high-contrast .accessibility-toggle,
+.ua-high-contrast .accessibility-panel-header,
+.ua-high-contrast .accessibility-option.is-active {
+  background: #ffd400 !important;
+  color: #000 !important;
+}
+.ua-high-contrast [class*="muted"] { color: #fff !important; }
+
+.ua-page-structure h1,
+.ua-page-structure h2,
+.ua-page-structure h3,
+.ua-page-structure h4,
+.ua-page-structure [role="main"] {
+  outline: 3px solid var(--primary);
+  outline-offset: 4px;
+}
+.ua-page-structure nav,
+.ua-page-structure header,
+.ua-page-structure main,
+.ua-page-structure section,
+.ua-page-structure aside,
+.ua-page-structure footer,
+.ua-page-structure article {
+  outline: 2px dashed color-mix(in srgb, var(--primary) 70%, transparent);
+  outline-offset: 2px;
+}
+.ua-page-structure h1::before { content: "H1 · "; }
+.ua-page-structure h2::before { content: "H2 · "; }
+.ua-page-structure h3::before { content: "H3 · "; }
+.ua-page-structure h4::before { content: "H4 · "; }
+
+.ua-reading-mask::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 1990;
+  pointer-events: none;
+  background: rgba(0, 0, 0, 0.62);
+}
+.ua-reading-mask .ua-reading-guide {
+  position: fixed;
+  left: 8px;
+  right: 8px;
+  height: 72px;
+  z-index: 1991;
+  pointer-events: none;
+  border-top: 3px solid #ffd400;
+  border-bottom: 3px solid #ffd400;
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.58);
+}
+
+.ua-focus-visible :focus,
+.ua-focus-visible :focus-visible {
+  outline: 4px solid #ffd400 !important;
+  outline-offset: 4px !important;
+  box-shadow: 0 0 0 6px #000 !important;
+}
+
+.ua-highlight-links a,
+.ua-highlight-links [role="link"] {
+  text-decoration: underline !important;
+  text-decoration-thickness: 3px !important;
+  text-underline-offset: 4px !important;
+  background: #ffd400 !important;
+  color: #000 !important;
+}

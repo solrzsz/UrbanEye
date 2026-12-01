@@ -198,7 +198,10 @@
   function renderAdminPriority() {
     const list = document.getElementById('adminPriorityList');
     if (!list) return;
-    const priority = adminReports.filter((report) => report.status !== 'Resolvido').slice(0, 4);
+    const priority = adminReports
+      .filter((report) => report.status !== 'Resolvido')
+      .sort((a, b) => Number(b.report_count || 0) - Number(a.report_count || 0))
+      .slice(0, 4);
     list.innerHTML = priority.map((report) => `
       <article class="admin-report">
         <div class="admin-report-main">
@@ -268,6 +271,7 @@
         <span>📍 ${escapeHTML(getAdminReportLocation(report))}</span>
         <span>Status: ${escapeHTML(report.status)}</span>
         <span>Confirmações: ${Number(report.confirmation_count || 0)}</span>
+        <span>⚠ Denúncias: ${Number(report.report_count || 0)}</span>
       </div>
       ${report.photo ? `<img class="admin-report-photo" src="${escapeHTML(report.photo)}" alt="Foto enviada no relato">` : ''}
       ${savedNotes.length ? `
@@ -384,6 +388,7 @@
     document.getElementById('adminSearch')?.addEventListener('input', renderAdminReports);
     document.getElementById('adminStatusFilter')?.addEventListener('change', renderAdminReports);
     document.getElementById('adminCategoryFilter')?.addEventListener('change', renderAdminReports);
+    document.getElementById('adminReportedFilter')?.addEventListener('change', renderAdminReports);
     document.querySelectorAll('[data-admin-view]').forEach((button) => {
       button.addEventListener('click', () => showAdminView(button.dataset.adminView));
     });
@@ -425,6 +430,7 @@
         }
   
         if (!mapped.bairro) mapped.bairro = 'Local não informado';
+        mapped.report_count = await UrbanAPI.getProblemReportCount(mapped.id);
         return mapped;
       }));
       renderAdminReports();
@@ -458,13 +464,17 @@
     const search = String(document.getElementById('adminSearch')?.value || '').trim().toLowerCase();
     const statusFilter = document.getElementById('adminStatusFilter')?.value || 'Todos';
     const categoryFilter = document.getElementById('adminCategoryFilter')?.value || 'Todos';
-    const filtered = adminReports.filter((report) => {
-      const location = getAdminReportLocation(report);
-      const haystack = `${report.cat} ${location} ${report.bairro || ''} ${report.desc}`.toLowerCase();
-      return (!search || haystack.includes(search))
-        && (statusFilter === 'Todos' || report.status === statusFilter)
-        && (categoryFilter === 'Todos' || report.cat === categoryFilter);
-    });
+    const reportedFilter = document.getElementById('adminReportedFilter')?.value || 'Todos';
+    const filtered = adminReports
+      .filter((report) => {
+        const location = getAdminReportLocation(report);
+        const haystack = `${report.cat} ${location} ${report.bairro || ''} ${report.desc}`.toLowerCase();
+        return (!search || haystack.includes(search))
+          && (statusFilter === 'Todos' || report.status === statusFilter)
+          && (categoryFilter === 'Todos' || report.cat === categoryFilter)
+          && (reportedFilter !== 'Denunciados' || Number(report.report_count || 0) > 0);
+      })
+      .sort((a, b) => Number(b.report_count || 0) - Number(a.report_count || 0));
   
     const counts = (status) => adminReports.filter((report) => report.status === status).length;
     const openCount = counts('Aberto');
@@ -479,6 +489,9 @@
     alertCount.textContent = String(openCount);
     alertCount.hidden = openCount === 0;
     document.getElementById('adminResolutionRate').textContent = `${adminReports.length ? Math.round(resolvedCount / adminReports.length * 100) : 0}% concluído`;
+    const reportedCount = adminReports.filter((report) => Number(report.report_count || 0) > 0).length;
+    const reportedMetric = document.getElementById('adminReported');
+    if (reportedMetric) reportedMetric.textContent = String(reportedCount);
     renderAdminOverview(openCount, analysisCount, resolvedCount);
     renderAdminPriority();
     renderAdminTeams();
@@ -496,7 +509,7 @@
             <span class="status ${report.status === 'Resolvido' ? 'resolved' : report.status === 'Em análise' ? 'progress' : 'open'}">${escapeHTML(report.status)}</span>
           </div>
           <p class="admin-report-description">${escapeHTML(report.desc)}</p>
-          <div class="admin-report-meta">📍 ${escapeHTML(getAdminReportLocation(report))} · #${escapeHTML(report.id)}</div>
+          <div class="admin-report-meta">📍 ${escapeHTML(getAdminReportLocation(report))} · #${escapeHTML(report.id)}${Number(report.report_count || 0) > 0 ? ` · <strong class="admin-report-denunciado">⚠ ${Number(report.report_count)} denúncia${Number(report.report_count) === 1 ? '' : 's'}</strong>` : ''}</div>
         </div>
         <div class="admin-report-actions">
           <select class="admin-assignee" aria-label="Equipe responsável" data-admin-assignee="${escapeHTML(report.id)}">

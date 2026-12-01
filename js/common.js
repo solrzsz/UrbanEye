@@ -420,6 +420,19 @@ function applyTextSizePreference(enabled) {
     const size = Number.parseFloat(element.dataset.uaOriginalFontSize);
     if (Number.isFinite(size)) element.style.fontSize = `${size * 1.18}px`;
   });
+
+  if (!window.uaTextSizeObserver) {
+    window.uaTextSizeObserver = new MutationObserver(() => {
+      const current = getAccessibilitySettings();
+      if (current.textLarge) applyTextSizePreference(true);
+    });
+  }
+
+  if (enabled) {
+    window.uaTextSizeObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
+  } else {
+    window.uaTextSizeObserver.disconnect();
+  }
 }
 
 function applyAccessibilitySettings(settings) {
@@ -524,6 +537,7 @@ function initAccessibilityPanel() {
   const close = widget.querySelector('#accessibilityClose');
 
   function setPanelOpen(open) {
+    if (!open) escapeStage = 0;
     panel.hidden = !open;
     toggle.setAttribute('aria-expanded', String(open));
     toggle.setAttribute('aria-label', open ? 'Fechar menu de acessibilidade' : 'Abrir menu de acessibilidade');
@@ -537,6 +551,13 @@ function initAccessibilityPanel() {
   close.addEventListener('click', () => {
     setPanelOpen(false);
     toggle.focus();
+  });
+
+  document.addEventListener('pointerdown', (event) => {
+    if (panel.hidden) return;
+    if (!widget.contains(event.target)) {
+      setPanelOpen(false);
+    }
   });
 
   widget.querySelectorAll('[data-a11y]').forEach((button) => {

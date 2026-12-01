@@ -901,8 +901,115 @@ window.UrbanAPI = {
         return normalizeProblemRow(data);
     },
 
+    async reportProblem(reportId) {
+        const id = String(reportId);
+
+        if (!useSupabaseData()) {
+            const reported = addLocalProblemReport(id);
+            return { alreadyReported: !reported };
+        }
+
+        const { data: userData, error: userError } = await window.supabaseClient.auth.getUser();
+        const user = userData?.user;
+        if (userError || !user) {
+            requireLogin();
+            throw new Error('Entre na sua conta para denunciar o problema.');
+        }
+
+        const { error } = await window.supabaseClient
+            .from('problem_reports')
+            .insert({ report_id: reportId, user_id: user.id });
+
+        if (!error) {
+            addLocalProblemReport(id);
+            return { alreadyReported: false };
+        }
+        if (error.code === '23505') {
+            addLocalProblemReport(id);
+            return { alreadyReported: true };
+        }
+
+        console.warn('Fallback local ativado para denúncia:', error);
+        const reported = addLocalProblemReport(id);
+        return { alreadyReported: !reported };
+    },
+
+    async hasReportedProblem(reportId) {
+        const id = String(reportId);
+
+        if (useSupabaseData() && isAuthenticatedNow()) {
+            const { data: userData } = await window.supabaseClient.auth.getUser();
+            const user = userData?.user;
+            if (user) {
+                const { data, error } = await window.supabaseClient
+                    .from('problem_reports')
+                    .select('report_id')
+                    .eq('report_id', reportId)
+                    .eq('user_id', user.id)
+                    .maybeSingle();
+
+                if (!error) return !!data;
+                console.warn('Não foi possível consultar a denúncia no Supabase:', error);
+            }
+        }
+
+        return hasLocalProblemReport(id);
+    },
+
+    async getProblemReportCount(reportId) {
+        const id = String(reportId);
+
+        if (useSupabaseData()) {
+            const { count, error } = await window.supabaseClient
+                .from('problem_reports')
+                .select('*', { count: 'exact', head: true })
+                .eq('report_id', reportId);
+
+            if (!error) return count || getLocalProblemReportCount(id);
+            console.warn('Não foi possível contar denúncias no Supabase:', error);
+        }
+
+        return getLocalProblemReportCount(id);
+    },
     isGuest: () => !isAuthenticatedNow(),
     getGuestReports: readGuestReports
 };
 
 const UrbanAPI = window.UrbanAPI;
+
+const LOCAL_PROBLEM_REPORTS_KEY = 'urbaneye_problem_reports';
+
+function readLocalProblemReports() {
+    try {
+        const value = JSON.parse(localStorage.getItem(LOCAL_PROBLEM_REPORTS_KEY) || '{}');
+        return value && typeof value === 'object' ? value : {};
+    } catch (error) {
+        console.warn('Não foi possível ler as denúncias locais:', error);
+        return {};
+    }
+}
+
+function hasLocalProblemReport(reportId) {
+    const reports = readLocalProblemReports();
+    const count = Number(reports[String(reportId)] || 0);
+    return count > 0;
+}
+
+function getLocalProblemReportCount(reportId) {
+    const reports = readLocalProblemReports();
+    return Number(reports[String(reportId)] || 0);
+}
+
+function addLocalProblemReport(reportId) {
+    const reports = readLocalProblemReports();
+    const id = String(reportId);
+    if (Number(reports[id] || 0) > 0) return false;
+    reports[id] = 1;
+    try {
+        localStorage.setItem(LOCAL_PROBLEM_REPORTS_KEY, JSON.stringify(reports));
+        return true;
+    } catch (error) {
+        console.warn('Não foi possível salvar a denúncia local:', error);
+        return false;
+    }
+}

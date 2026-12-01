@@ -129,6 +129,13 @@
       confirmButton.disabled = alreadyConfirmed;
       confirmButton.textContent = alreadyConfirmed ? '✓ Problema confirmado' : '✓ Confirmar problema';
     }
+
+    const reportButton = document.getElementById('detailReportButton');
+    if (reportButton) {
+      const alreadyReported = await UrbanAPI.hasReportedProblem(id);
+      reportButton.disabled = alreadyReported;
+      reportButton.textContent = alreadyReported ? '⚠ Problema denunciado' : '⚠ Denunciar problema';
+    }
   }
 
   function openProblemInWaze() {
@@ -253,7 +260,39 @@
     toast(result.alreadyConfirmed ? 'Você já confirmou este problema.' : 'Problema confirmado!');
   }
 
-  Object.assign(window, {openProblemInWaze, openProblemEditor, cancelProblemEditor, saveProblemDetails, saveProblemStatus, confirmProblemDetail});
+  async function reportProblemDetail() {
+    const id = localStorage.getItem('urbaneye_current_problem');
+    if (!id) {
+      toast('Relato não localizado.');
+      return;
+    }
+
+    if (!confirm('Deseja denunciar este problema por conter informações falsas ou inadequadas?')) return;
+
+    const reportButton = document.getElementById('detailReportButton');
+    if (reportButton) {
+      reportButton.disabled = true;
+      reportButton.textContent = 'Registrando...';
+    }
+
+    try {
+      const result = await UrbanAPI.reportProblem(id);
+      if (reportButton) {
+        reportButton.disabled = true;
+        reportButton.textContent = '⚠ Problema denunciado';
+      }
+      toast(result?.alreadyReported ? 'Você já denunciou este problema.' : 'Denúncia registrada. Obrigado pela contribuição!');
+    } catch (error) {
+      console.error('Erro ao denunciar problema:', error);
+      if (reportButton) {
+        reportButton.disabled = false;
+        reportButton.textContent = '⚠ Denunciar problema';
+      }
+      toast(error?.message || 'Não foi possível registrar a denúncia.');
+    }
+  }
+
+  Object.assign(window, {openProblemInWaze, openProblemEditor, cancelProblemEditor, saveProblemDetails, saveProblemStatus, confirmProblemDetail, reportProblemDetail});
 
   onAppReady(populateDetail);
 })();
