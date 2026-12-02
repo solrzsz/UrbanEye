@@ -94,6 +94,89 @@
       reportMarker.openPopup();
       if (shouldCenter) reportMap.setView([lat, lng], Math.max(reportMap.getZoom(), 14));
     }
+    return true;
+  }
+
+  function parseReportCoordinates(value) {
+    const match = String(value).trim().match(/^([+-]?\d+(?:\.\d+)?)\s*[,;]\s*([+-]?\d+(?:\.\d+)?)$/);
+    if (!match) return null;
+    return { lat: Number(match[1]), lng: Number(match[2]) };
+  }
+
+  function applyTypedReportCoordinates() {
+    const input = document.getElementById('reportLocation');
+    const value = input.value.trim();
+    if (!value) return;
+
+    const coordinates = parseReportCoordinates(value);
+    if (!coordinates || Math.abs(coordinates.lat) > 90 || Math.abs(coordinates.lng) > 180) {
+      toast('Informe coordenadas válidas no formato latitude, longitude.');
+      return;
+    }
+    if (!isLocationWithinRio(coordinates.lat, coordinates.lng)) {
+      toast('Essas coordenadas ficam fora do estado do Rio de Janeiro.');
+      return;
+    }
+    setReportLocation(coordinates.lat, coordinates.lng, true);
+  }
+
+  async function findReportLocation(event) {
+    event.preventDefault();
+    const input = document.getElementById('reportLocationSearch');
+    const button = document.getElementById('reportLocationSearchButton');
+    const status = document.getElementById('reportLocationSearchStatus');
+    const query = input.value.trim();
+    if (!query) {
+      status.textContent = 'Digite um endereço ou coordenadas para buscar.';
+      input.focus();
+      return;
+    }
+    const coordinates = parseReportCoordinates(query);
+    if (coordinates) {
+      if (Math.abs(coordinates.lat) > 90 || Math.abs(coordinates.lng) > 180) {
+        status.textContent = 'Coordenadas inválidas. Use latitude, longitude (ex.: -22.78, -43.31).';
+        return;
+      }
+      if (!isLocationWithinRio(coordinates.lat, coordinates.lng)) {
+        status.textContent = 'Essas coordenadas ficam fora do estado do Rio de Janeiro.';
+        return;
+      }
+      setReportLocation(coordinates.lat, coordinates.lng, true);
+      status.textContent = 'Localização encontrada pelas coordenadas.';
+      return;
+    }
+
+    button.disabled = true;
+    button.textContent = 'BUSCANDO...';
+    status.textContent = 'Buscando endereço no estado do Rio de Janeiro...';
+    try {
+      const params = new URLSearchParams({
+        format: 'jsonv2',
+        q: `${query}, Rio de Janeiro, Brasil`,
+        countrycodes: 'br',
+        viewbox: '-44.90,-20.75,-40.95,-23.40',
+        bounded: '1',
+        limit: '5',
+        'accept-language': 'pt-BR'
+      });
+      const response = await fetch(`https://nominatim.openstreetmap.org/search?${params}`);
+      if (!response.ok) throw new Error(`Busca de endereço retornou HTTP ${response.status}`);
+      const results = await response.json();
+      const resultInRio = results.find(result => isLocationWithinRio(Number(result.lat), Number(result.lon)));
+      if (!resultInRio) {
+        status.textContent = 'Endereço não encontrado no RJ ou fora do estado. Confira o endereço, escolha um ponto no mapa ou priorize as coordenadas.';
+        return;
+      }
+
+      setReportLocation(Number(resultInRio.lat), Number(resultInRio.lon), true);
+      status.textContent = `Localização encontrada: ${resultInRio.display_name}`;
+    } catch (error) {
+      console.error('Não foi possível buscar o endereço:', error);
+      status.textContent = 'Não foi possível buscar o endereço agora. Tente novamente ou informe as coordenadas.';
+    } finally {
+      button.disabled = false;
+      button.textContent = 'LOCALIZAR NO MAPA';
+    }
   }
 
   function initReportPage() {
@@ -139,6 +222,11 @@
       }
       setReportLocation(lat, lng, true);
     });
+
+    const locationInput = document.getElementById('reportLocation');
+    locationInput?.addEventListener('change', applyTypedReportCoordinates);
+    document.getElementById('reportLocationSearchForm')
+      ?.addEventListener('submit', findReportLocation);
 
     const descriptionInput = document.getElementById('reportDescription');
     descriptionInput?.addEventListener('input', () => {
@@ -381,6 +469,21 @@
   async function sendReport() {
     const cat = document.getElementById('reportCategory').value;
     const desc = document.getElementById('reportDescription').value.trim();
+    const locationInput = document.getElementById('reportLocation');
+    if (locationInput.value.trim()) {
+      const coordinates = parseReportCoordinates(locationInput.value);
+      if (!coordinates || Math.abs(coordinates.lat) > 90 || Math.abs(coordinates.lng) > 180) {
+        toast('Informe coordenadas válidas no formato latitude, longitude.');
+        locationInput.focus();
+        return;
+      }
+      if (!isLocationWithinRio(coordinates.lat, coordinates.lng)) {
+        toast('Essas coordenadas ficam fora do estado do Rio de Janeiro.');
+        locationInput.focus();
+        return;
+      }
+      setReportLocation(coordinates.lat, coordinates.lng);
+    }
     if (!desc) { toast('Descreva o problema antes de publicar.'); return }
     if (!capturedPhoto) {
       toast('Adicione uma foto do problema antes de publicar.');
