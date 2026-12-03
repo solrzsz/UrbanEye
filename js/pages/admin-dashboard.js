@@ -81,20 +81,16 @@
     }
   }
 
-  function clearAllAdminReportMetadata() {
-    localStorage.removeItem('urbaneye_admin_assignments');
-    localStorage.removeItem('urbaneye_admin_notes');
-  }
-
   async function clearAllAdminReports() {
-    if (!adminReports.length) {
+    const activeReports = adminReports.filter((report) => !report.archived_at);
+    if (!activeReports.length) {
       toast('Não há relatos para limpar.');
       return;
     }
-    if (!confirm(`Tem certeza de que deseja apagar todos os ${adminReports.length} relatos? Esta ação não pode ser desfeita.`)) return;
+    if (!confirm(`Tem certeza de que deseja apagar todos os ${activeReports.length} relatos ativos? O histórico arquivado será preservado.`)) return;
 
     let deletedCount = 0;
-    for (const report of [...adminReports]) {
+    for (const report of activeReports) {
       try {
         const deleted = await UrbanAPI.deleteProblemAsAdmin(report.id);
         if (deleted) {
@@ -112,7 +108,6 @@
       localStorage.removeItem('urbaneye_guest_reports');
       localStorage.removeItem('urbaneye_current_problem');
     }
-    clearAllAdminReportMetadata();
     await loadAdminReports();
     renderAdminTeams();
     toast(deletedCount ? `${deletedCount} relato(s) apagado(s).` : 'Nenhum relato pôde ser apagado.');
@@ -121,6 +116,10 @@
   async function clearAdminReport(reportId) {
     const report = adminReports.find((item) => String(item.id) === String(reportId));
     if (!report) return;
+    if (report.archived_at) {
+      toast('Relatos arquivados são preservados no histórico.');
+      return;
+    }
     if (!confirm(`Tem certeza de que deseja apagar o relato "${report.cat}"?`)) return;
 
     try {
@@ -144,10 +143,10 @@
       toast('Não há relatos para exportar.');
       return;
     }
-    const header = ['ID', 'Categoria', 'Descricao', 'Bairro', 'Municipio', 'Situacao', 'Responsavel'];
+    const header = ['ID', 'Categoria', 'Descricao', 'Bairro', 'Municipio', 'Situacao', 'Responsavel', 'Arquivado em'];
     const rows = adminReports.map((report) => [
       report.id, report.cat, report.desc, report.bairro, report.municipality || '',
-      report.status, getAdminAssignee(report.id)
+      report.status, getAdminAssignee(report.id), report.archived_at || ''
     ]);
     const csv = [header, ...rows].map((row) => row.map((value) => {
       const text = String(value ?? '');
@@ -190,7 +189,7 @@
   
     const recent = document.getElementById('adminRecentList');
     if (!recent) return;
-    recent.innerHTML = adminReports.slice(0, 5).map((report) => `
+    recent.innerHTML = adminReports.filter((report) => !report.archived_at).slice(0, 5).map((report) => `
       <button class="admin-recent-item" type="button" data-open-admin-report="${escapeHTML(report.id)}">
         <i class="admin-recent-dot"></i>
         <div><strong>${escapeHTML(report.cat)}</strong><span>${escapeHTML(getAdminReportLocation(report))}</span></div>
@@ -228,7 +227,7 @@
     if (!list) return;
     const teams = ['Equipe de manutenção', 'Equipe de iluminação', 'Equipe de limpeza', 'Defesa civil'];
     list.innerHTML = teams.map((team, index) => {
-      const reports = adminReports.filter((report) => getAdminAssignee(report.id) === team);
+      const reports = adminReports.filter((report) => !report.archived_at && getAdminAssignee(report.id) === team);
       return `
         <section class="admin-team-card">
           <button class="admin-team-summary" type="button" data-admin-team="${escapeHTML(team)}" aria-expanded="false">
@@ -269,11 +268,13 @@
     const assignees = ['Não atribuído', 'Equipe de manutenção', 'Equipe de iluminação', 'Equipe de limpeza', 'Defesa civil'];
     const currentAssignee = getAdminAssignee(report.id);
     const savedNotes = getAdminReportNotes(report.id);
+    const archivedLabel = getAdminArchiveLabel(report);
     content.className = 'admin-dialog-content';
     content.innerHTML = `
       <span class="admin-kicker">RELATO #${escapeHTML(report.id)}</span>
       <h2>${escapeHTML(report.cat)}</h2>
       <p>${escapeHTML(report.desc)}</p>
+      ${archivedLabel ? `<p class="small muted">${escapeHTML(archivedLabel)}. Este registro é somente para consulta.</p>` : ''}
       <div class="admin-dialog-meta">
         <span>📍 ${escapeHTML(getAdminReportLocation(report))}</span>
         <span>Status: ${escapeHTML(report.status)}</span>
@@ -291,7 +292,7 @@
           }).join('')}</ul>
         </section>
       ` : ''}
-      <div class="admin-dialog-form">
+      ${report.archived_at ? '' : `<div class="admin-dialog-form">
         <select id="adminDialogStatus" aria-label="Atualizar situação">
           ${['Aberto', 'Em análise', 'Resolvido'].map((status) => `<option${report.status === status ? ' selected' : ''}>${status}</option>`).join('')}
         </select>
@@ -301,7 +302,7 @@
         <textarea id="adminDialogNote" maxlength="500" placeholder="Observação (opcional, até 500 caracteres)"></textarea>
         <button class="btn" id="adminDialogSave" type="button">Salvar atendimento</button>
         <button class="btn admin-delete-report" id="adminDialogDelete" type="button">Excluir relato</button>
-      </div>
+      </div>`}
     `;
     document.getElementById('adminDialogDelete')?.addEventListener('click', () => {
       closeAdminReportDialog();
@@ -474,6 +475,13 @@
     return [bairro, municipio].filter(Boolean).join(' · ') || 'Local não informado';
   }
 
+  function getAdminArchiveLabel(report) {
+    if (!report.archived_at) return '';
+    const date = new Date(report.archived_at);
+    const formattedDate = Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('pt-BR');
+    return formattedDate ? `Histórico arquivado em ${formattedDate}` : 'Histórico arquivado';
+  }
+
   function renderAdminReports() {
     const list = document.getElementById('adminReportsList');
     if (!list) return;
@@ -527,9 +535,10 @@
             <span class="status ${report.status === 'Resolvido' ? 'resolved' : report.status === 'Em análise' ? 'progress' : 'open'}">${escapeHTML(report.status)}</span>
           </div>
           <p class="admin-report-description">${escapeHTML(report.desc)}</p>
-          <div class="admin-report-meta">📍 ${escapeHTML(getAdminReportLocation(report))} · #${escapeHTML(report.id)}${Number(report.report_count || 0) > 0 ? ` · <strong class="admin-report-denunciado">⚠ ${Number(report.report_count)} denúncia${Number(report.report_count) === 1 ? '' : 's'}</strong>` : ''}</div>
+          <div class="admin-report-meta">📍 ${escapeHTML(getAdminReportLocation(report))} · #${escapeHTML(report.id)}${Number(report.report_count || 0) > 0 ? ` · <strong class="admin-report-denunciado">⚠ ${Number(report.report_count)} denúncia${Number(report.report_count) === 1 ? '' : 's'}</strong>` : ''}${report.archived_at ? ` · ${escapeHTML(getAdminArchiveLabel(report))}` : ''}</div>
         </div>
         <div class="admin-report-actions">
+          ${report.archived_at ? '<span class="muted small">Somente consulta</span>' : `
           <select class="admin-assignee" aria-label="Equipe responsável" data-admin-assignee="${escapeHTML(report.id)}">
             ${['Não atribuído', 'Equipe de manutenção', 'Equipe de iluminação', 'Equipe de limpeza', 'Defesa civil'].map((name) =>
               `<option${getAdminAssignee(report.id) === name ? ' selected' : ''}>${name}</option>`
@@ -542,6 +551,7 @@
           </select>
           <button class="btn secondary" type="button" data-save-admin-status="${escapeHTML(report.id)}">Salvar</button>
           <button class="btn admin-delete-report" type="button" data-clear-admin-report="${escapeHTML(report.id)}" aria-label="Limpar relato ${escapeHTML(report.cat)}">Excluir</button>
+          `}
         </div>
       </article>
     `).join('');
@@ -570,6 +580,11 @@
   }
 
   async function saveAdminReportStatus(reportId, button, statusOverride) {
+    const report = adminReports.find((item) => String(item.id) === String(reportId));
+    if (report?.archived_at) {
+      toast('Relatos arquivados não podem ter a situação alterada.');
+      return false;
+    }
     const article = button?.closest('.admin-report');
     const select = article?.querySelector(`[data-admin-status="${CSS.escape(String(reportId))}"]`);
     const statusToSave = statusOverride || select?.value;
@@ -583,7 +598,6 @@
   
     try {
       const status = await UrbanAPI.updateProblemStatus(reportId, statusToSave);
-      const report = adminReports.find((item) => String(item.id) === String(reportId));
       if (report) report.status = status;
   
       const badge = article?.querySelector('.status');

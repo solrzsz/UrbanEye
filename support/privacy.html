@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <meta name="description" content="Como o UrbanEye coleta, usa, compartilha e retém dados.">
+  <link rel="stylesheet" href="../css/style.css">
+  <title>Privacidade • UrbanEye</title>
+  <script>
+    const savedTheme = localStorage.getItem('urbaneye_theme') || 'light';
+    document.documentElement.setAttribute('data-theme', savedTheme);
+  </script>
+  <script defer src="../js/common.js"></script>
+</head>
+<body>
+  <div class="app policy-page">
+    <section class="screen active" style="padding-bottom:20px">
+      <div class="top">
+        <button class="iconbtn" type="button" onclick="show('help')" aria-label="Voltar para ajuda">‹</button>
+        <h1 style="margin:0;font-size:18px">Política de privacidade</h1>
+        <div></div>
+      </div>
+      <main class="card">
+        <p class="small muted">Atualizada em 2 de dezembro de 2026</p>
+        <p>Esta página explica como o projeto UrbanEye trata informações usadas para exibir relatos urbanos e manter contas. O contato do projeto é <a href="mailto:solrr057@gmail.com">solrr057@gmail.com</a>. A identificação formal da pessoa ou organização responsável ainda não foi informada.</p>
+
+        <h2>Dados tratados</h2>
+        <ul>
+          <li><b>Conta:</b> e-mail de cadastro, nome e foto de perfil quando fornecidos, além de dados técnicos de autenticação.</li>
+          <li><b>Relatos:</b> categoria, descrição, coordenadas, bairro/município, situação, foto e data. Relatos enviados a uma conta ficam disponíveis publicamente no mapa até serem arquivados.</li>
+          <li><b>Confirmações e denúncias:</b> registro da conta que confirmou ou denunciou um relato, usado para evitar duplicidade e apoiar a moderação.</li>
+          <li><b>Modo visitante:</b> relatos e preferências podem ficar no armazenamento local deste navegador; esses dados não são sincronizados para outros dispositivos.</li>
+        </ul>
+
+        <h2>Localização, fotos e serviços externos</h2>
+        <p>A localização é escolhida no mapa ou obtida pelo GPS somente após a permissão do navegador. Para localizar endereços e identificar bairros, a consulta pode enviar o texto digitado ou coordenadas ao OpenStreetMap/Nominatim. O mapa também carrega imagens de mapa do OpenStreetMap.</p>
+        <p>Contas, perfis, relatos e fotos enviados por usuários autenticados são armazenados no Supabase. As fotos de relatos são publicadas por URL e os relatos são consultáveis publicamente; não envie rostos, placas, documentos, telefones ou informações privadas.</p>
+
+        <h2>Uso e retenção</h2>
+        <p>Os dados são usados para apresentar e moderar relatos, manter a conta, registrar confirmações e mostrar atualizações. A regra definida para a rotina de retenção é:</p>
+        <ul>
+          <li>Após um mês marcados como resolvidos, os relatos deixam de aparecer publicamente e permanecem no histórico restrito às contas institucionais. A foto armazenada no UrbanEye é removida. Se a situação voltar a aberta ou em análise antes do arquivamento, o prazo recomeça quando o relato for resolvido novamente.</li>
+          <li>Contas sem login por 12 meses são removidas, exceto contas institucionais e de teste. Os relatos permanecem sem vínculo com o perfil; os que ainda forem públicos continuam visíveis, e os já arquivados continuam restritos ao histórico institucional.</li>
+          <li>Relatos resolvidos que já existirem quando a rotina for ativada recebem um mês de prazo a partir da ativação.</li>
+        </ul>
+        <p><b>Importante:</b> o arquivamento automático só começa depois que a função e o agendamento forem implantados no Supabase. Até essa configuração, os prazos acima ainda não são executados. Relatos salvos apenas no modo visitante dependem do armazenamento deste navegador.</p>
+
+        <h2>Seus pedidos</h2>
+        <p>Para dúvidas sobre privacidade, correção de dados ou suporte, escreva para <a href="mailto:solrr057@gmail.com?subject=UrbanEye%20-%20privacidade">solrr057@gmail.com</a>. Não envie senhas, códigos de acesso ou documentos por e-mail.</p>
+        <p>O site não tem, neste momento, um botão para solicitar exclusão imediata da conta. A regra automática de inatividade é a descrita acima.</p>
+        <a class="btn secondary" href="terms.html">Consultar termos de uso</a>
+      </main>
+    </section>
+  </div>
+</body>
+</html>

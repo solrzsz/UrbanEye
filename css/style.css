@@ -3565,6 +3565,9 @@ body:has(.admin-dashboard) :focus-visible {
 .accessibility-panel-footer { height: 62px; display: grid; place-items: center; border-top: 1px solid var(--border); }
 .accessibility-panel-footer button { height: 38px; width: calc(100% - 28px); border-radius: 10px; background: var(--bg); color: var(--text); }
 
+.help-policy-links { display: grid; gap: 8px; margin-top: 10px; }
+.policy-page .top { display: flex; }
+
 .ua-text-large body { font-size: 112% !important; }
 .ua-text-large body > .app,
 .ua-text-large body > .admin-shell,
@@ -3651,14 +3654,6 @@ body:has(.admin-dashboard) :focus-visible {
 .ua-page-structure h3::before { content: "H3 · "; }
 .ua-page-structure h4::before { content: "H4 · "; }
 
-.ua-reading-mask::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: 1990;
-  pointer-events: none;
-  background: rgba(0, 0, 0, 0.62);
-}
 .ua-reading-mask .ua-reading-guide {
   position: fixed;
   left: 8px;
@@ -3668,8 +3663,8 @@ body:has(.admin-dashboard) :focus-visible {
   pointer-events: none;
   border-top: 3px solid #ffd400;
   border-bottom: 3px solid #ffd400;
-  background: rgba(255, 255, 255, 0.08);
-  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.58);
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.68);
 }
 
 .ua-focus-visible :focus,
@@ -3680,7 +3675,9 @@ body:has(.admin-dashboard) :focus-visible {
 }
 
 .ua-highlight-links a,
-.ua-highlight-links [role="link"] {
+.ua-highlight-links [role="link"],
+.ua-highlight-links [onclick*="show("],
+.ua-highlight-links [onclick*="requireLogin("] {
   text-decoration: underline !important;
   text-decoration-thickness: 3px !important;
   text-underline-offset: 4px !important;

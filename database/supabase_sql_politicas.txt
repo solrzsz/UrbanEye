@@ -84,12 +84,14 @@ create table if not exists public.reports (
   status text default 'Aberto',
   user_id uuid references auth.users(id),
   confirmation_count integer not null default 0,
-  created_at timestamptz default now()
+  created_at timestamptz default now(),
+  archived_at timestamptz
 );
 
 alter table public.reports
   add column if not exists municipality text,
-  add column if not exists confirmation_count integer not null default 0;
+  add column if not exists confirmation_count integer not null default 0,
+  add column if not exists archived_at timestamptz;
 
 -- Normaliza dados existentes e força uma paleta aceita pela interface.
 update public.reports
@@ -110,22 +112,22 @@ drop policy if exists "Permitir leitura pública dos relatos" on public.reports;
 create policy "Permitir leitura pública dos relatos"
 on public.reports
 for select
-using (true);
+using (archived_at is null);
 
 -- 4) Política para inserção autenticada
 drop policy if exists "Permitir inserção autenticada" on public.reports;
 create policy "Permitir inserção autenticada"
 on public.reports
 for insert
-with check (auth.uid() = user_id);
+with check (auth.uid() = user_id and archived_at is null);
 
 -- 5) Política para atualização do usuário
 drop policy if exists "Permitir atualização do usuário" on public.reports;
 create policy "Permitir atualização do usuário"
 on public.reports
 for update
-using (auth.uid() = user_id)
-with check (auth.uid() = user_id);
+using (auth.uid() = user_id and archived_at is null)
+with check (auth.uid() = user_id and archived_at is null);
 
 grant select, insert, update, delete on public.reports to authenticated;
 
@@ -149,6 +151,13 @@ as $$
 $$;
 
 grant execute on function public.is_institutional_user() to authenticated;
+
+drop policy if exists "Painéis institucionais podem consultar relatos arquivados" on public.reports;
+create policy "Painéis institucionais podem consultar relatos arquivados"
+on public.reports
+for select
+to authenticated
+using (public.is_institutional_user());
 
 drop policy if exists "Painéis institucionais podem atualizar relatos" on public.reports;
 create policy "Painéis institucionais podem atualizar relatos"
@@ -206,7 +215,7 @@ drop policy if exists "Permitir exclusão do usuário" on public.reports;
 create policy "Permitir exclusão do usuário"
 on public.reports
 for delete
-using (auth.uid() = user_id);
+using (auth.uid() = user_id and archived_at is null);
 
 -- 6.1) Contagem persistida de confirmações
 alter table public.reports
@@ -236,13 +245,33 @@ drop policy if exists "Permitir leitura pública das confirmações" on public.r
 create policy "Permitir leitura pública das confirmações"
 on public.report_confirmations
 for select
-using (true);
+using (exists (
+  select 1
+  from public.reports r
+  where r.id = report_id
+    and r.archived_at is null
+));
+
+drop policy if exists "Painéis institucionais podem consultar confirmações" on public.report_confirmations;
+create policy "Painéis institucionais podem consultar confirmações"
+on public.report_confirmations
+for select
+to authenticated
+using (public.is_institutional_user());
 
 drop policy if exists "Permitir confirmação autenticada" on public.report_confirmations;
 create policy "Permitir confirmação autenticada"
 on public.report_confirmations
 for insert
-with check (auth.uid() = user_id);
+with check (
+  auth.uid() = user_id
+  and exists (
+    select 1
+    from public.reports r
+    where r.id = report_id
+      and r.archived_at is null
+  )
+);
 
 drop policy if exists "Permitir remover própria confirmação" on public.report_confirmations;
 create policy "Permitir remover própria confirmação"

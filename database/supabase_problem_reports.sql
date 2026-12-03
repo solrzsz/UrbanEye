@@ -25,4 +25,12 @@ create policy "Usuário autenticado pode denunciar relato"
 on public.problem_reports
 for insert
 to authenticated
-with check (auth.uid() = user_id);
+with check (
+  auth.uid() = user_id
+  and exists (
+    select 1
+    from public.reports r
+    where r.id = report_id
+      and r.archived_at is null
+  )
+);
