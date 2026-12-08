@@ -102,6 +102,8 @@ const APP_ROUTES = Object.freeze({
   stats: 'community/stats.html',
   integrations: 'integrations/integrations.html',
   help: 'support/help.html',
+  privacy: 'support/privacy.html',
+  terms: 'support/terms.html',
   profile: 'account/profile.html',
   settings: 'account/settings.html',
   history: 'reports/history.html',
@@ -420,6 +422,19 @@ function applyTextSizePreference(enabled) {
     const size = Number.parseFloat(element.dataset.uaOriginalFontSize);
     if (Number.isFinite(size)) element.style.fontSize = `${size * 1.18}px`;
   });
+
+  if (!window.uaTextSizeObserver) {
+    window.uaTextSizeObserver = new MutationObserver(() => {
+      const current = getAccessibilitySettings();
+      if (current.textLarge) applyTextSizePreference(true);
+    });
+  }
+
+  if (enabled) {
+    window.uaTextSizeObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
+  } else {
+    window.uaTextSizeObserver.disconnect();
+  }
 }
 
 function applyAccessibilitySettings(settings) {
@@ -449,10 +464,22 @@ function applyAccessibilitySettings(settings) {
 
 let readingMaskMouseHandler = null;
 
+let readingMaskFocusHandler = null;
+
+function positionReadingGuide(guide, centerY) {
+  const height = guide.offsetHeight || 64;
+  const top = Math.max(0, Math.min(window.innerHeight - height, centerY - height / 2));
+  guide.style.top = `${top}px`;
+}
+
 function configureReadingMask(enabled) {
   if (readingMaskMouseHandler) {
     document.removeEventListener('pointermove', readingMaskMouseHandler);
     readingMaskMouseHandler = null;
+  }
+  if (readingMaskFocusHandler) {
+    document.removeEventListener('focusin', readingMaskFocusHandler);
+    readingMaskFocusHandler = null;
   }
 
   if (!enabled) {
@@ -468,12 +495,21 @@ function configureReadingMask(enabled) {
     document.body.appendChild(guide);
   }
 
-  readingMaskMouseHandler = (event) => {
-    const height = guide.offsetHeight || 64;
-    const top = Math.max(0, Math.min(window.innerHeight - height, event.clientY - height / 2));
-    guide.style.top = `${top}px`;
+  const activeElement = document.activeElement;
+  if (activeElement && activeElement !== document.body) {
+    const bounds = activeElement.getBoundingClientRect();
+    positionReadingGuide(guide, bounds.top + bounds.height / 2);
+  } else {
+    positionReadingGuide(guide, window.innerHeight / 2);
+  }
+
+  readingMaskMouseHandler = (event) => positionReadingGuide(guide, event.clientY);
+  readingMaskFocusHandler = (event) => {
+    const bounds = event.target.getBoundingClientRect();
+    positionReadingGuide(guide, bounds.top + bounds.height / 2);
   };
   document.addEventListener('pointermove', readingMaskMouseHandler, { passive: true });
+  document.addEventListener('focusin', readingMaskFocusHandler);
 }
 
 function initAccessibilityPanel() {
@@ -524,6 +560,7 @@ function initAccessibilityPanel() {
   const close = widget.querySelector('#accessibilityClose');
 
   function setPanelOpen(open) {
+    if (!open) escapeStage = 0;
     panel.hidden = !open;
     toggle.setAttribute('aria-expanded', String(open));
     toggle.setAttribute('aria-label', open ? 'Fechar menu de acessibilidade' : 'Abrir menu de acessibilidade');
@@ -537,6 +574,13 @@ function initAccessibilityPanel() {
   close.addEventListener('click', () => {
     setPanelOpen(false);
     toggle.focus();
+  });
+
+  document.addEventListener('pointerdown', (event) => {
+    if (panel.hidden) return;
+    if (!widget.contains(event.target)) {
+      setPanelOpen(false);
+    }
   });
 
   widget.querySelectorAll('[data-a11y]').forEach((button) => {

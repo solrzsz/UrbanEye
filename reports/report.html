@@ -73,11 +73,21 @@
         <div class="field">
           <label>Localização no mapa</label>
           <div id="reportMap" class="report-map"></div>
+          <form id="reportLocationSearchForm" novalidate>
+            <label for="reportLocationSearch" style="display:block;margin-top:10px">Buscar por endereço ou coordenadas</label>
+            <input id="reportLocationSearch" type="search" autocomplete="street-address"
+              placeholder="Ex.: Rua A, Duque de Caxias ou -22.78, -43.31">
+            <button type="submit" class="btn secondary" id="reportLocationSearchButton" style="margin-top:8px">LOCALIZAR NO MAPA</button>
+            <div id="reportLocationSearchStatus" class="small muted" role="status" aria-live="polite"></div>
+          </form>
           <div class="report-map-actions">
             <button type="button" class="btn secondary" onclick="locateUserForReport()">Usar minha localização</button>
           </div>
         </div>
-        <div class="field"><label>Coordenadas</label><input id="reportLocation" value="-22.7858, -43.3116" readonly>
+        <div class="field"><label for="reportLocation">Coordenadas (latitude, longitude)</label>
+          <input id="reportLocation" value="-22.7858, -43.3116" inputmode="decimal"
+            aria-describedby="reportLocationHint">
+          <div id="reportLocationHint" class="small muted">Você pode editar ou apagar; ao sair do campo, coordenadas válidas atualizam o mapa.</div>
           <div id="reportLocationName" class="small muted" aria-live="polite">Identificando município...</div>
         </div>
         <div class="field"><label>Descrição</label><textarea id="reportDescription" maxlength="2000" required
